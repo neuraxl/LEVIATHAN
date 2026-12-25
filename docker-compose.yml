@@ -5,7 +5,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - unx2-artifacts:/app/data/artifacts
+      - unx2-data:/app/data
     restart: unless-stopped
 volumes:
-  unx2-artifacts:
+  unx2-data:
