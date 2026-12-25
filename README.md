@@ -8,6 +8,7 @@ UNX2 is being built as a standalone-first, provider-neutral orchestration core.
 - Local artifact vault with SHA-256 integrity metadata.
 - META-ARBITER Ω v1: transparent weighted comparison of 2–8 proposals.
 - RED TEAM Ω v1: deterministic review rules for assumptions, evidence gaps, absolute claims, and undeclared risks.
+- UNX2 OODA Ω v1: end-to-end deterministic pipeline linking arbitration, red-team review, human decision, and SHA-256 audit artifacts.
 - GitHub Actions workflow for backend pytest.
 
 ## API entry points
@@ -16,6 +17,9 @@ UNX2 is being built as a standalone-first, provider-neutral orchestration core.
 - `POST /api/v1/missions`
 - `POST /api/v1/arbitrations`
 - `POST /api/v1/red-team/reviews`
+- `POST /api/v1/ooda/cycles` — create an OODA cycle.
+- `GET /api/v1/ooda/cycles` and `GET /api/v1/ooda/cycles/{cycle_id}` — inspect cycles.
+- `POST /api/v1/ooda/cycles/{cycle_id}/decision` — record explicit human approval/rejection; does not execute a mission.
 - `POST /api/v1/artifacts`
 
 ## Run locally
@@ -33,7 +37,7 @@ Open http://127.0.0.1:8000/docs for the API.
 ## Status honesty
 This branch is an engineering prototype, not a production SaaS release. The modules above are implemented in source, but must pass CI and runtime validation before being considered verified. RED TEAM v1 uses explicit deterministic rules; it does not semantically understand proposals and does not prove claims true or false. META-ARBITER scores evaluator-supplied ratings and is decision support, not an objective verdict.
 
-PostgreSQL persistence, authentication, multi-tenancy, billing, external AI adapters, advanced semantic review, and production hardening remain future work.
+PostgreSQL persistence, authentication, multi-tenancy, billing, external AI adapters, advanced semantic review, a graphical OODA workflow, and production hardening remain future work. OODA cycles are held in process memory; reports and decision records are stored in the local file-backed vault.
 
 ## Design principles
 1. The core boots without AI provider credentials.
