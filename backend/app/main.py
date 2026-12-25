@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.core.engine import CoreEngine, MissionCreate, engine
+from app.core.meta_arbiter import ArbitrationRequest, meta_arbiter
 from app.core.vault import ArtifactVault
 
 app = FastAPI(
@@ -42,7 +43,7 @@ def system_status():
             "core_engine": "implemented",
             "mission_control": "basic",
             "artifact_vault": "implemented-local",
-            "meta_arbiter": "planned",
+            "meta_arbiter": "implemented-scoring-v1",
             "red_team": "planned",
             "external_ai_connectors": "planned",
             "multi_tenant_auth": "planned",
@@ -90,6 +91,11 @@ def verify_artifact(artifact_id: str):
         return vault.verify(artifact_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Artifact not found") from exc
+
+
+@app.post("/api/v1/arbitrations", status_code=200)
+def arbitrate(payload: ArbitrationRequest):
+    return meta_arbiter.arbitrate(payload)
 
 
 # Serve the dashboard from the same origin as the API.
