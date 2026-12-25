@@ -1,10 +1,11 @@
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.core.engine import CoreEngine, MissionCreate, engine
+from app.core.identity import AuthenticationError, IdentityService
 from app.core.meta_arbiter import ArbitrationRequest, meta_arbiter
 from app.core.ooda import OODACycleRequest, ooda_pipeline
 from app.core.persistence import default_store
@@ -17,6 +18,40 @@ app = FastAPI(
     description="Provider-neutral orchestration core with human approval gates.",
 )
 vault = ArtifactVault()
+identity = IdentityService(default_store)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+def _bearer_token(authorization: str | None) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Bearer token required")
+    return authorization.split(" ", 1)[1].strip()
+
+
+@app.post("/api/v1/auth/login")
+def login(payload: LoginRequest):
+    try:
+        return identity.login(payload.email, payload.password)
+    except AuthenticationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/auth/me")
+def current_identity(authorization: str | None = Header(default=None)):
+    try:
+        return identity.authenticate(_bearer_token(authorization))
+    except AuthenticationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/auth/logout", status_code=204)
+def logout(authorization: str | None = Header(default=None)):
+    identity.logout(_bearer_token(authorization))
+    return None
 
 
 class DecisionRequest(BaseModel):
@@ -50,7 +85,9 @@ def system_status():
             "red_team": "implemented-rules-v1",
             "memory_persistence": "implemented-sqlite-v1",
             "external_ai_connectors": "planned",
-            "multi_tenant_auth": "planned",
+            "identity_sessions": "implemented-pbkdf2-revocable-bearer-v1",
+            "organization_memberships": "implemented-foundation-v1",
+            "tenant_data_enforcement": "planned-sprint-007",
         },
     }
 
