@@ -7,6 +7,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from app.core.persistence import SQLiteStore, default_store
+
 
 class MissionStatus(str, Enum):
     DRAFT = "draft"
@@ -35,14 +37,10 @@ class Mission(BaseModel):
 
 
 class CoreEngine:
-    """Small provider-neutral mission registry.
+    """Provider-neutral mission registry backed by durable SQLite records."""
 
-    This first milestone uses in-memory storage. It is intentionally replaceable
-    by PostgreSQL in the persistence sprint.
-    """
-
-    def __init__(self) -> None:
-        self._missions: dict[str, Mission] = {}
+    def __init__(self, store: SQLiteStore | None = None) -> None:
+        self.store = store or default_store
         self._lock = RLock()
 
     def health(self) -> dict[str, str | bool]:
@@ -50,35 +48,30 @@ class CoreEngine:
             "service": "UNX2 CORE ENGINE",
             "status": "operational",
             "provider_required": False,
-            "storage": "in-memory",
+            "storage": "sqlite",
         }
 
     def create_mission(self, payload: MissionCreate) -> Mission:
         now = datetime.now(timezone.utc)
         mission = Mission(
-            id=str(uuid4()),
-            title=payload.title,
-            objective=payload.objective,
-            created_by=payload.created_by,
-            status=MissionStatus.AWAITING_APPROVAL,
-            created_at=now,
-            updated_at=now,
+            id=str(uuid4()), title=payload.title, objective=payload.objective,
+            created_by=payload.created_by, status=MissionStatus.AWAITING_APPROVAL,
+            created_at=now, updated_at=now,
         )
         with self._lock:
-            self._missions[mission.id] = mission
+            self.store.put("missions", mission.id, mission.model_dump(mode="json"))
         return mission
 
     def list_missions(self) -> list[Mission]:
-        with self._lock:
-            return list(self._missions.values())
+        return [Mission.model_validate(item) for item in self.store.list("missions")]
 
     def get_mission(self, mission_id: str) -> Mission | None:
-        with self._lock:
-            return self._missions.get(mission_id)
+        payload = self.store.get("missions", mission_id)
+        return Mission.model_validate(payload) if payload else None
 
     def decide(self, mission_id: str, approve: bool) -> Mission | None:
         with self._lock:
-            mission = self._missions.get(mission_id)
+            mission = self.get_mission(mission_id)
             if mission is None:
                 return None
             if mission.status != MissionStatus.AWAITING_APPROVAL:
@@ -87,7 +80,7 @@ class CoreEngine:
                 "status": MissionStatus.APPROVED if approve else MissionStatus.REJECTED,
                 "updated_at": datetime.now(timezone.utc),
             })
-            self._missions[mission_id] = updated
+            self.store.put("missions", mission_id, updated.model_dump(mode="json"))
             return updated
 
 
