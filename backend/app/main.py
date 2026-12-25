@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.core.engine import CoreEngine, MissionCreate, engine
 from app.core.meta_arbiter import ArbitrationRequest, meta_arbiter
+from app.core.ooda import OODACycleRequest, ooda_pipeline
 from app.core.red_team import RedTeamRequest, red_team
 from app.core.vault import ArtifactVault
 
@@ -102,6 +103,40 @@ def arbitrate(payload: ArbitrationRequest):
 @app.post("/api/v1/red-team/reviews", status_code=200)
 def red_team_review(payload: RedTeamRequest):
     return red_team.review(payload)
+
+
+class OODADecisionRequest(BaseModel):
+    approve: bool
+    decided_by: str = Field(default="local-user", min_length=1, max_length=120)
+
+
+@app.post("/api/v1/ooda/cycles", status_code=201)
+def create_ooda_cycle(payload: OODACycleRequest):
+    return ooda_pipeline.create_cycle(payload)
+
+
+@app.get("/api/v1/ooda/cycles")
+def list_ooda_cycles():
+    return ooda_pipeline.list_cycles()
+
+
+@app.get("/api/v1/ooda/cycles/{cycle_id}")
+def get_ooda_cycle(cycle_id: str):
+    cycle = ooda_pipeline.get_cycle(cycle_id)
+    if cycle is None:
+        raise HTTPException(status_code=404, detail="OODA cycle not found")
+    return cycle
+
+
+@app.post("/api/v1/ooda/cycles/{cycle_id}/decision")
+def decide_ooda_cycle(cycle_id: str, request: OODADecisionRequest):
+    try:
+        result = ooda_pipeline.decide(cycle_id, request.approve, request.decided_by)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if result is None:
+        raise HTTPException(status_code=404, detail="OODA cycle not found")
+    return result
 
 
 # Serve the dashboard from the same origin as the API.
