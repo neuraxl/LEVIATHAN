@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.core.engine import CoreEngine, MissionCreate, engine
@@ -87,3 +90,12 @@ def verify_artifact(artifact_id: str):
         return vault.verify(artifact_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Artifact not found") from exc
+
+
+# Serve the dashboard from the same origin as the API.
+# Local checkout: repository/frontend; container: /frontend.
+_repo_frontend = Path(__file__).resolve().parents[2] / "frontend"
+_backend_frontend = Path(__file__).resolve().parents[1] / "frontend"
+_frontend_dir = _repo_frontend if _repo_frontend.exists() else _backend_frontend
+if (_frontend_dir / "control-center").exists():
+    app.mount("/", StaticFiles(directory=_frontend_dir / "control-center", html=True), name="control-center")
