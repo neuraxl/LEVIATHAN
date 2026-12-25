@@ -29,7 +29,7 @@ def test_ranks_proposals_with_explanations_and_human_gate():
     assert result["ranking"][0]["title"] == "Option A"
     assert len(result["ranking"][0]["explanation"]) >= 5
     assert result["decision_status"] == "awaiting_human_decision"
-    assert "pas une vérité objective" in result["disclaimer"]
+    assert "ni une vérité objective" in result["disclaimer"]
 
 
 def test_rejects_more_than_eight_proposals():
