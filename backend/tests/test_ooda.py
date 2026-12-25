@@ -1,6 +1,7 @@
 import pytest
 
 from app.core.ooda import OODACycleRequest, OODAPipeline
+from app.core.persistence import SQLiteStore
 from app.core.vault import ArtifactVault
 
 
@@ -28,7 +29,8 @@ def request(**overrides):
 
 
 def test_cycle_runs_observe_orient_decide_and_waits_for_human(tmp_path):
-    pipeline = OODAPipeline(ArtifactVault(tmp_path))
+    store = SQLiteStore(tmp_path / "unx2.db")
+    pipeline = OODAPipeline(ArtifactVault(tmp_path / "artifacts"), store)
     cycle = pipeline.create_cycle(request())
     assert cycle["status"] == "awaiting_human_decision"
     assert cycle["phase"] == "act"
@@ -38,7 +40,7 @@ def test_cycle_runs_observe_orient_decide_and_waits_for_human(tmp_path):
 
 
 def test_critical_evidence_gap_blocks_approval_but_allows_rejection(tmp_path):
-    pipeline = OODAPipeline(ArtifactVault(tmp_path))
+    pipeline = OODAPipeline(ArtifactVault(tmp_path / "artifacts"), SQLiteStore(tmp_path / "unx2.db"))
     cycle = pipeline.create_cycle(request(evidence=[]))
     assert cycle["status"] == "blocked_pending_evidence"
     with pytest.raises(ValueError, match="Approval blocked"):
@@ -48,7 +50,7 @@ def test_critical_evidence_gap_blocks_approval_but_allows_rejection(tmp_path):
 
 
 def test_major_revision_blocks_approval(tmp_path):
-    pipeline = OODAPipeline(ArtifactVault(tmp_path))
+    pipeline = OODAPipeline(ArtifactVault(tmp_path / "artifacts"), SQLiteStore(tmp_path / "unx2.db"))
     cycle = pipeline.create_cycle(request(assumptions=[], declared_risks=[]))
     assert cycle["status"] == "requires_major_revision"
     with pytest.raises(ValueError):
@@ -56,16 +58,23 @@ def test_major_revision_blocks_approval(tmp_path):
 
 
 def test_human_approval_records_decision_without_execution(tmp_path):
-    pipeline = OODAPipeline(ArtifactVault(tmp_path))
+    database = tmp_path / "unx2.db"
+    pipeline = OODAPipeline(ArtifactVault(tmp_path / "artifacts"), SQLiteStore(database))
     cycle = pipeline.create_cycle(request())
     approved = pipeline.decide(cycle["id"], True, "human-reviewer")
     assert approved["status"] == "approved"
     assert approved["execution"] == "not_started"
     assert approved["decision"]["decided_by"] == "human-reviewer"
     assert pipeline.vault.verify(approved["decision_artifact"]["id"])["valid"] is True
+
+    restarted = OODAPipeline(ArtifactVault(tmp_path / "artifacts"), SQLiteStore(database))
+    restored = restarted.get_cycle(cycle["id"])
+    assert restored["status"] == "approved"
+    assert restored["decision"]["decided_by"] == "human-reviewer"
     with pytest.raises(ValueError, match="already been decided"):
-        pipeline.decide(cycle["id"], False, "reviewer")
+        restarted.decide(cycle["id"], False, "reviewer")
 
 
 def test_unknown_cycle_returns_none(tmp_path):
-    assert OODAPipeline(ArtifactVault(tmp_path)).get_cycle("missing") is None
+    pipeline = OODAPipeline(ArtifactVault(tmp_path / "artifacts"), SQLiteStore(tmp_path / "unx2.db"))
+    assert pipeline.get_cycle("missing") is None
