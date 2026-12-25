@@ -1,0 +1,11 @@
+services:
+  unx2-core:
+    build: ./backend
+    container_name: unx2-core
+    ports:
+      - "8000:8000"
+    volumes:
+      - unx2-artifacts:/app/data/artifacts
+    restart: unless-stopped
+volumes:
+  unx2-artifacts:
