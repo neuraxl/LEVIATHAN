@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from app.core.engine import CoreEngine, MissionCreate, engine
 from app.core.meta_arbiter import ArbitrationRequest, meta_arbiter
 from app.core.ooda import OODACycleRequest, ooda_pipeline
+from app.core.persistence import default_store
 from app.core.red_team import RedTeamRequest, red_team
 from app.core.vault import ArtifactVault
 
@@ -42,11 +43,12 @@ def system_status():
         "provider_adapters": [],
         "approval_required": True,
         "modules": {
-            "core_engine": "implemented",
-            "mission_control": "basic",
+            "core_engine": "implemented-sqlite",
+            "mission_control": "basic-persistent",
             "artifact_vault": "implemented-local",
             "meta_arbiter": "implemented-scoring-v1",
             "red_team": "implemented-rules-v1",
+            "memory_persistence": "implemented-sqlite-v1",
             "external_ai_connectors": "planned",
             "multi_tenant_auth": "planned",
         },
